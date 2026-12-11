@@ -1,0 +1,61 @@
+plugins {
+    id("org.jetbrains.kotlin.jvm") version "2.2.0"
+}
+
+group = "com.takdispatch.takx"
+version = "1.0.0"
+
+repositories {
+    mavenCentral()
+}
+
+def takxDir = project.findProperty("takx.dir") ?: System.getenv("TAKX_DIR") ?: "D:/TAKX"
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+}
+
+dependencies {
+    implementation(project(":dispatch-core"))
+
+    compileOnly(fileTree(dir: "${takxDir}/load", include: ["*.jar"]))
+    compileOnly(fileTree(dir: "${takxDir}/modules/gov", include: ["**/*.jar"]))
+    compileOnly(fileTree(dir: "${takxDir}/modules/jcommoncommo", include: ["**/*.jar"]))
+    compileOnly(fileTree(dir: "${takxDir}/modules/jakarta", include: ["**/*.jar"]))
+    compileOnly(fileTree(dir: "${takxDir}/lib", include: ["*.jar"]))
+
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.3")
+}
+
+tasks.named("test") {
+    useJUnitPlatform()
+}
+
+tasks.named("jar") {
+    archiveBaseName.set("plugin.takcad")
+    archiveVersion.set(project.version.toString())
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
+    // Bundle dispatch-core + kotlin-stdlib so TAKX JBoss Modules classloader resolves everything self-contained
+    from({
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }) {
+        exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "META-INF/MANIFEST.MF")
+    }
+
+    manifest {
+        attributes(
+            "Manifest-Version": "1.0",
+            "Implementation-Version": project.version.toString(),
+            "Built-By": "plugin.takcad",
+            "Platform-Version": "5.8.0"
+        )
+    }
+}

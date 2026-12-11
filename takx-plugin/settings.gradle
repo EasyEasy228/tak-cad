@@ -1,0 +1,4 @@
+rootProject.name = "plugin.takcad"
+
+include(":dispatch-core")
+project(":dispatch-core").projectDir = file("../atak-plugin/dispatch-core")
