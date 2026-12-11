@@ -1,18 +1,39 @@
 package com.takdispatch.takx
 
+import com.takdispatch.core.logic.EtaCalculator
 import com.takdispatch.core.logic.IncidentConflictResolver
 import com.takdispatch.core.models.*
 import com.takdispatch.core.xml.CotXmlSerializer
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.*
 
 enum class IncidentFilter {
     ALL, UNVERIFIED, UNASSIGNED, ASSIGNED, EMERGENCY, ARCHIVE
 }
+
+data class SquadPill(
+    val squadKey: String,
+    val patrolCount: Int,
+    val assignedCount: Int,
+    val totalCount: Int
+) {
+    val summary: String
+        get() = "$squadKey ($patrolCount/$totalCount)"
+}
+
+data class LiveReportRow(
+    val time: String,
+    val incidentId: String,
+    val unit: String,
+    val text: String,
+    val priority: IncidentPriority
+)
 
 data class TakxSnapshot(
     val incidents: List<IncidentCotEvent>,
@@ -21,26 +42,57 @@ data class TakxSnapshot(
     val selectedIncidentId: String?,
     val compactMesh: Boolean
 ) {
+    val activeIncidents: List<IncidentCotEvent>
+        get() = incidents.filter { it.incident.state != IncidentState.CLOSED }
+            .sortedWith(
+                compareByDescending<IncidentCotEvent> { priorityRank(it.incident.priority) }
+                    .thenByDescending { it.incident.createdAtUtc }
+            )
+
+    val archivedIncidents: List<IncidentCotEvent>
+        get() = incidents.filter { it.incident.state == IncidentState.CLOSED }
+            .sortedByDescending { it.effectiveUpdatedAtUtc }
+
     val visibleIncidents: List<IncidentCotEvent>
-        get() = incidents.filter { evt ->
-            val inc = evt.incident
-            when (filter) {
-                IncidentFilter.ALL -> inc.state != IncidentState.CLOSED
-                IncidentFilter.UNVERIFIED -> inc.state == IncidentState.UNVERIFIED
-                IncidentFilter.UNASSIGNED -> inc.state != IncidentState.CLOSED && inc.assignedUnits.isEmpty()
-                IncidentFilter.ASSIGNED -> inc.state != IncidentState.CLOSED && inc.assignedUnits.isNotEmpty()
-                IncidentFilter.EMERGENCY -> inc.state != IncidentState.CLOSED && inc.priority == IncidentPriority.EMERGENCY
-                IncidentFilter.ARCHIVE -> inc.state == IncidentState.CLOSED
+        get() = when (filter) {
+            IncidentFilter.ALL -> activeIncidents
+            IncidentFilter.UNVERIFIED -> activeIncidents.filter { it.incident.state == IncidentState.UNVERIFIED }
+            IncidentFilter.UNASSIGNED -> activeIncidents.filter { it.incident.assignedUnits.isEmpty() }
+            IncidentFilter.ASSIGNED -> activeIncidents.filter { it.incident.assignedUnits.isNotEmpty() }
+            IncidentFilter.EMERGENCY -> activeIncidents.filter { it.incident.priority == IncidentPriority.EMERGENCY }
+            IncidentFilter.ARCHIVE -> archivedIncidents
+        }
+
+    val selectedIncident: IncidentCotEvent?
+        get() = incidents.firstOrNull { it.incident.id == selectedIncidentId }
+
+    val squadBar: List<SquadPill>
+        get() = units.groupBy { it.resolveSquadKey() }
+            .entries
+            .sortedBy { it.key }
+            .map { (k, list) ->
+                SquadPill(
+                    squadKey = k,
+                    patrolCount = list.count { it.dispatchUnit.status == UnitStatus.PATROL },
+                    assignedCount = list.count { it.dispatchUnit.status == UnitStatus.ASSIGNED },
+                    totalCount = list.size
+                )
             }
-        }.sortedWith(
-            compareByDescending<IncidentCotEvent> {
-                when (it.incident.priority) {
-                    IncidentPriority.EMERGENCY -> 3
-                    IncidentPriority.URGENT -> 2
-                    IncidentPriority.NORMAL -> 1
-                }
-            }.thenByDescending { it.incident.createdAtUtc }
-        )
+
+    val liveReports: List<LiveReportRow>
+        get() = incidents.flatMap { evt ->
+            evt.incident.logs.map { log ->
+                LiveReportRow(log.time, evt.incident.id, log.unit, log.text, evt.incident.priority)
+            }
+        }.takeLast(40).reversed()
+
+    companion object {
+        fun priorityRank(p: IncidentPriority): Int = when (p) {
+            IncidentPriority.EMERGENCY -> 3
+            IncidentPriority.URGENT -> 2
+            IncidentPriority.NORMAL -> 1
+        }
+    }
 }
 
 class TakxDispatchStore(
@@ -128,11 +180,13 @@ class TakxDispatchStore(
         priority: IncidentPriority,
         lat: Double,
         lon: Double,
-        notes: String
+        notes: String,
+        initialUnitUids: List<String> = emptyList()
     ): IncidentCotEvent {
         val id = "INC-${counter.incrementAndGet()}"
         val now = Instant.now()
-        val state = IncidentState.PENDING
+        val assigned = initialUnitUids.distinct()
+        val state = if (assigned.isNotEmpty()) IncidentState.EN_ROUTE else IncidentState.PENDING
         val medevac = if (priority == IncidentPriority.EMERGENCY) {
             MedevacData(title = "$id $category", urgent = 1)
         } else null
@@ -151,6 +205,7 @@ class TakxDispatchStore(
                 priority = priority,
                 state = state,
                 creatorUid = dispatcherUid,
+                assignedUnits = assigned,
                 createdAtUtc = now,
                 updatedAtUtc = now,
                 notes = notes.ifBlank { null },
@@ -163,6 +218,26 @@ class TakxDispatchStore(
         publish(evt)
         emit()
         return evt
+    }
+
+    fun distanceMeters(a: GeoPoint, b: GeoPoint): Double {
+        val r = 6371000.0
+        val dLat = Math.toRadians(b.lat - a.lat)
+        val dLon = Math.toRadians(b.lon - a.lon)
+        val s = sin(dLat / 2).pow(2) + cos(Math.toRadians(a.lat)) * cos(Math.toRadians(b.lat)) * sin(dLon / 2).pow(2)
+        return 2 * r * atan2(sqrt(s), sqrt(1 - s))
+    }
+
+    fun formatEta(meters: Double, russian: Boolean): String =
+        EtaCalculator.formatEta(EtaCalculator.estimateSeconds(meters), russian)
+
+    fun formatAge(since: Instant, russian: Boolean): String {
+        val s = Duration.between(since, Instant.now()).seconds.coerceAtLeast(0)
+        return when {
+            s < 60 -> if (russian) "${s}с" else "${s}s"
+            s < 3600 -> if (russian) "${s / 60}м" else "${s / 60}m"
+            else -> if (russian) "${s / 3600}ч" else "${s / 3600}h"
+        }
     }
 
     fun approveIncident(id: String) = updateIncident(id) { evt, now ->
