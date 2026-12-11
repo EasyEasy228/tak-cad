@@ -664,8 +664,17 @@ namespace TakDispatch.WinTak.Services
             }
         }
 
+        private const int MaxStoredIncidents = 500;
+
         public void UpsertRemoteIncident(IncidentCotEvent evt)
         {
+            var maxFuture = DateTimeOffset.UtcNow.AddMinutes(5);
+            if (evt.EffectiveUpdatedAtUtc > maxFuture)
+            {
+                if (evt.TimeUtc > maxFuture) evt.TimeUtc = maxFuture;
+                evt.Incident.UpdatedAtUtc = maxFuture;
+            }
+
             RunOnUi(() =>
             {
                 IncidentCotEvent finalModel;
@@ -678,6 +687,17 @@ namespace TakDispatch.WinTak.Services
                     }
                     else
                     {
+                        if (_incidentMap.Count >= MaxStoredIncidents)
+                        {
+                            var oldestClosed = _incidentMap.Values
+                                .Where(c => c.Model.Incident.State == IncidentState.Closed)
+                                .OrderBy(c => c.Model.EffectiveUpdatedAtUtc)
+                                .FirstOrDefault();
+                            if (oldestClosed != null)
+                                _incidentMap.Remove(oldestClosed.Model.Incident.Id);
+                            else
+                                return;
+                        }
                         finalModel = evt;
                         _incidentMap[evt.Incident.Id] = new IncidentCardVm(evt, ResolveCallsign, FormatAssignedSummary);
                         if (!_isLoadingFromDisk && evt.Incident.Priority == IncidentPriority.Emergency && evt.Incident.State != IncidentState.Closed)

@@ -282,12 +282,27 @@ namespace TakDispatch.WinTak.UI
                 State?.CloseIncident(id);
         }
 
+        private static readonly System.Collections.Generic.HashSet<string> AllowedVideoSchemes =
+            new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase) { "http", "https", "rtsp", "rtsps" };
+
+        private static bool IsSafeVideoUrl(string? url, out Uri? safeUri)
+        {
+            safeUri = null;
+            if (string.IsNullOrWhiteSpace(url)) return false;
+            if (!Uri.TryCreate(url!.Trim(), UriKind.Absolute, out var uri)) return false;
+            if (uri.IsFile || uri.IsUnc) return false;
+            if (string.IsNullOrWhiteSpace(uri.Host)) return false;
+            if (!AllowedVideoSchemes.Contains(uri.Scheme)) return false;
+            safeUri = uri;
+            return true;
+        }
+
         private void OnOpenVideoClick(object sender, RoutedEventArgs e)
         {
             e.Handled = true;
-            if (sender is Button btn && btn.Tag is string url && !string.IsNullOrWhiteSpace(url))
+            if (sender is Button btn && btn.Tag is string url && IsSafeVideoUrl(url, out var safeUri) && safeUri != null)
             {
-                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(safeUri.AbsoluteUri) { UseShellExecute = true }); }
                 catch { }
             }
         }

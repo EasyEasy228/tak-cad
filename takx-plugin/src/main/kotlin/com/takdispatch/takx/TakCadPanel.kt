@@ -301,24 +301,24 @@ class TakCadPanel(
             background = BG_CARD
             alignmentX = LEFT_ALIGNMENT
         }
-        headerRow.add(JLabel("${inc.id} • ${inc.category}").apply {
+        headerRow.add(plainLabel("${inc.id} • ${inc.category}").apply {
             foreground = Color.WHITE
             font = Font("Segoe UI", Font.BOLD, 12)
         }, BorderLayout.WEST)
-        headerRow.add(JLabel(formatElapsed(inc.createdAtUtc)).apply {
+        headerRow.add(plainLabel(formatElapsed(inc.createdAtUtc)).apply {
             foreground = FG_MUTED
             font = Font("Segoe UI", Font.BOLD, 11)
         }, BorderLayout.EAST)
         body.add(headerRow)
 
-        body.add(JLabel("${inc.state.wire}  [${inc.priority.wire}]").apply {
+        body.add(plainLabel("${inc.state.wire}  [${inc.priority.wire}]").apply {
             foreground = accent
             font = Font("Segoe UI", Font.BOLD, 10)
             alignmentX = LEFT_ALIGNMENT
         })
 
         val notesText = inc.notes?.takeIf { it.isNotBlank() } ?: t("Без описания", "No notes")
-        body.add(JLabel(notesText.take(46)).apply {
+        body.add(plainLabel(notesText.take(46)).apply {
             foreground = FG_MAIN
             font = Font("Segoe UI", Font.PLAIN, 11)
             alignmentX = LEFT_ALIGNMENT
@@ -326,7 +326,7 @@ class TakCadPanel(
         })
 
         inc.logs.lastOrNull()?.let { lastLog ->
-            body.add(JLabel("[${lastLog.time}] ${lastLog.unit}: ${lastLog.text}".take(46)).apply {
+            body.add(plainLabel("[${lastLog.time}] ${lastLog.unit}: ${lastLog.text}".take(46)).apply {
                 foreground = ACCENT_CYAN
                 font = Font("Segoe UI", Font.BOLD, 10)
                 alignmentX = LEFT_ALIGNMENT
@@ -334,7 +334,7 @@ class TakCadPanel(
         }
 
         val crew = if (inc.assignedUnits.isEmpty()) "—" else inc.assignedUnits.joinToString(", ") { store.resolveCallsign(it) }
-        body.add(JLabel("${t("Экипажи", "Units")}: $crew").apply {
+        body.add(plainLabel("${t("Экипажи", "Units")}: $crew").apply {
             foreground = Color(0x8F, 0xA3, 0xBF)
             font = Font("Segoe UI", Font.PLAIN, 10)
             alignmentX = LEFT_ALIGNMENT
@@ -374,7 +374,9 @@ class TakCadPanel(
             })
             inc.videoUrl?.takeIf { it.isNotBlank() }?.let { url ->
                 actions.add(makeSmallButton(t("Видео", "Video"), BG_BTN, ACCENT_CYAN) {
-                    runCatching { Desktop.getDesktop().browse(URI(url)) }
+                    parseSafeVideoUri(url)?.let { safeUri ->
+                        runCatching { Desktop.getDesktop().browse(safeUri) }
+                    }
                 })
             }
         }
@@ -624,11 +626,11 @@ class TakCadPanel(
                 background = BG_DARK
                 border = CompoundBorder(LineBorder(Color(0x23, 0x2D, 0x3F), 1, true), EmptyBorder(5, 8, 5, 8))
                 maximumSize = Dimension(300, 56)
-                add(JLabel("${r.incidentId} • ${r.unit}  [${r.time}]").apply {
+                add(plainLabel("${r.incidentId} • ${r.unit}  [${r.time}]").apply {
                     foreground = Color(0x93, 0xC5, 0xFD)
                     font = Font("Segoe UI", Font.BOLD, 11)
                 }, BorderLayout.NORTH)
-                add(JLabel(r.text.take(40)).apply {
+                add(plainLabel(r.text.take(40)).apply {
                     foreground = if (r.priority == IncidentPriority.EMERGENCY) ACCENT_RED else FG_MAIN
                     font = Font("Segoe UI", Font.PLAIN, 12)
                 }, BorderLayout.CENTER)
@@ -780,7 +782,20 @@ class TakCadPanel(
         cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
     }
 
+    private fun plainLabel(text: String): JLabel = JLabel(text).apply {
+        putClientProperty("html.disable", true)
+    }
+
+    private fun parseSafeVideoUri(raw: String): URI? = runCatching {
+        val uri = URI(raw.trim())
+        val scheme = uri.scheme?.lowercase() ?: return null
+        if (scheme !in setOf("http", "https", "rtsp", "rtsps")) return null
+        if (uri.host.isNullOrBlank()) return null
+        uri
+    }.getOrNull()
+
     private fun makeSmallButton(text: String, bg: Color, borderColor: Color, onClick: () -> Unit): JButton = JButton(text).apply {
+        putClientProperty("html.disable", true)
         background = bg
         foreground = FG_MAIN
         font = Font("Segoe UI", Font.BOLD, 10)

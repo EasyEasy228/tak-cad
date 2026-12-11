@@ -11,6 +11,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 import javax.xml.transform.OutputKeys
 import javax.xml.transform.TransformerFactory
@@ -18,6 +19,11 @@ import javax.xml.transform.dom.DOMSource
 import javax.xml.transform.stream.StreamResult
 
 object CotXmlSerializer {
+
+    private const val MAX_XML_CHARS = 256_000
+    private const val MAX_ATTACHMENTS = 32
+    private const val MAX_LOGS = 200
+    private const val MAX_EXTRA_ATTRS = 64
 
     private val isoUtcFormatter: DateTimeFormatter =
         DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'").withZone(ZoneOffset.UTC)
@@ -133,6 +139,12 @@ object CotXmlSerializer {
         val id = incEl.getAttribute("id").trim()
         if (id.isEmpty()) return null
 
+        val expectedUid = IncidentCotEvent.buildUid(id)
+        val rawUid = attrOrNull(root, "uid")?.trim()
+        if (!rawUid.isNullOrEmpty() && rawUid != expectedUid) {
+            return null
+        }
+
         val now = Instant.now()
         val timeUtc = parseUtc(attrOrNull(root, "time"), now)
         val startUtc = parseUtc(attrOrNull(root, "start"), timeUtc)
@@ -153,7 +165,7 @@ object CotXmlSerializer {
 
         val attachments = mutableListOf<IncidentPhoto>()
         firstChildElement(incEl, "attachments")?.let { attEl ->
-            for (photoEl in childElements(attEl, "photo")) {
+            for (photoEl in childElements(attEl, "photo").take(MAX_ATTACHMENTS)) {
                 attachments.add(
                     IncidentPhoto(
                         url = attrOrNull(photoEl, "url").orEmpty(),
@@ -165,7 +177,7 @@ object CotXmlSerializer {
 
         val logs = mutableListOf<IncidentLogEntry>()
         firstChildElement(incEl, "logs")?.let { logsEl ->
-            for (entryEl in childElements(logsEl, "entry")) {
+            for (entryEl in childElements(logsEl, "entry").take(MAX_LOGS)) {
                 logs.add(
                     IncidentLogEntry(
                         time = attrOrNull(entryEl, "time").orEmpty(),
@@ -180,6 +192,7 @@ object CotXmlSerializer {
             val extras = linkedMapOf<String, String>()
             val attrs = medEl.attributes
             for (i in 0 until attrs.length) {
+                if (extras.size >= MAX_EXTRA_ATTRS) break
                 val node = attrs.item(i)
                 if (node.nodeName !in knownMedevacAttrs) {
                     extras[node.nodeName] = node.nodeValue
@@ -200,7 +213,7 @@ object CotXmlSerializer {
         }
 
         return IncidentCotEvent(
-            uid = attrOrNull(root, "uid") ?: IncidentCotEvent.buildUid(id),
+            uid = expectedUid,
             type = attrOrNull(root, "type") ?: IncidentCotEvent.TYPE_NORMAL,
             timeUtc = timeUtc,
             startUtc = startUtc,
@@ -343,9 +356,38 @@ object CotXmlSerializer {
         )
     }
 
+    fun buildForceDeleteXml(targetUid: String, now: Instant = Instant.now()): String {
+        val doc = newDocument()
+        val delUid = "DELETE-${java.util.UUID.randomUUID().toString().replace("-", "").take(12)}"
+        val detailEl = doc.createElement("detail").apply {
+            val linkEl = doc.createElement("link").apply {
+                setAttribute("uid", targetUid)
+                setAttribute("relation", "none")
+                setAttribute("type", "none")
+            }
+            appendChild(linkEl)
+            appendChild(doc.createElement("__forcedelete"))
+        }
+        val root = buildEventElement(
+            doc = doc,
+            uid = delUid,
+            type = "t-x-d-d",
+            timeUtc = now,
+            startUtc = now,
+            staleUtc = now.plusSeconds(30),
+            how = "h-g-i-g-o",
+            point = GeoPoint(0.0, 0.0, 0.0, 9999999.0, 9999999.0),
+            detailEl = detailEl
+        )
+        doc.appendChild(root)
+        return documentToString(doc)
+    }
+
     private fun newDocument(): Document = newBuilderFactory().newDocumentBuilder().newDocument()
 
     private fun parseDocumentOrNull(xml: String): Document? {
+        if (xml.length > MAX_XML_CHARS) return null
+        if (xml.contains("<!DOCTYPE", ignoreCase = true) || xml.contains("<!ENTITY", ignoreCase = true)) return null
         return runCatching {
             val builder = newBuilderFactory().newDocumentBuilder()
             builder.setErrorHandler(null)
@@ -356,7 +398,15 @@ object CotXmlSerializer {
     private fun newBuilderFactory(): DocumentBuilderFactory {
         return DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = false
+            isExpandEntityReferences = false
+            isXIncludeAware = false
+            runCatching { setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true) }
             runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+            runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
+            runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+            runCatching { setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) }
+            runCatching { setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "") }
+            runCatching { setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "") }
         }
     }
 

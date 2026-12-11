@@ -222,7 +222,7 @@ class DispatchCotBridge(
     }
 
     fun removeIncidentMarker(incidentUid: String) {
-        if (incidentUid.isBlank()) return
+        if (!incidentUid.startsWith(IncidentCotEvent.UID_PREFIX)) return
         try {
             val item = mapView.rootGroup?.deepFindUID(incidentUid)
             item?.removeFromGroup()
@@ -232,13 +232,9 @@ class DispatchCotBridge(
     }
 
     private fun broadcastForceDeleteMarker(targetUid: String) {
-        if (targetUid.isBlank()) return
+        if (!targetUid.startsWith(IncidentCotEvent.UID_PREFIX)) return
         try {
-            val now = Instant.now()
-            val t = CotXmlSerializer.formatUtc(now)
-            val s = CotXmlSerializer.formatUtc(now.plusSeconds(30))
-            val delUid = "DELETE-${UUID.randomUUID().toString().replace("-", "").take(12)}"
-            val xml = """<event version="2.0" uid="$delUid" type="t-x-d-d" time="$t" start="$t" stale="$s" how="h-g-i-g-o"><point lat="0" lon="0" hae="0" ce="9999999" le="9999999"/><detail><link uid="$targetUid" relation="none" type="none"/><__forcedelete/></detail></event>"""
+            val xml = CotXmlSerializer.buildForceDeleteXml(targetUid)
             dispatchRawXml(xml)
         } catch (_: Throwable) {
         }

@@ -154,9 +154,22 @@ class TakxDispatchStore(
         if (xml.isBlank()) return
 
         if (xml.contains("<dispatch_incident")) {
-            val incoming = CotXmlSerializer.parseIncidentEvent(xml) ?: return
+            val rawIncoming = CotXmlSerializer.parseIncidentEvent(xml) ?: return
+            val maxFuture = Instant.now().plusSeconds(300)
+            val incoming = if (rawIncoming.effectiveUpdatedAtUtc.isAfter(maxFuture)) {
+                rawIncoming.copy(
+                    timeUtc = if (rawIncoming.timeUtc.isAfter(maxFuture)) maxFuture else rawIncoming.timeUtc,
+                    incident = rawIncoming.incident.copy(updatedAtUtc = maxFuture)
+                )
+            } else rawIncoming
             val id = incoming.incident.id
             val existing = incidents[id]
+            if (existing == null && incidents.size >= 500) {
+                val oldestClosed = incidents.values
+                    .filter { it.incident.state == IncidentState.CLOSED }
+                    .minByOrNull { it.effectiveUpdatedAtUtc }
+                if (oldestClosed != null) incidents.remove(oldestClosed.incident.id) else return
+            }
             val resolved = if (existing == null) incoming else IncidentConflictResolver.resolve(existing, incoming)
             incidents[id] = resolved
             if (existing == null && resolved.incident.priority == IncidentPriority.EMERGENCY && resolved.incident.state != IncidentState.CLOSED) {

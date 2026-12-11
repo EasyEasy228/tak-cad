@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Xml;
 using System.Xml.Linq;
 using TakDispatch.Core.Models;
 
@@ -135,19 +137,36 @@ namespace TakDispatch.Core.Xml
             return new XDocument(new XDeclaration("1.0", "UTF-8", null), root).ToString(SaveOptions.None);
         }
 
-        public static IncidentCotEvent? ParseIncidentEvent(string xml)
-        {
-            if (string.IsNullOrWhiteSpace(xml)) return null;
+        private const int MaxXmlChars = 256_000;
+        private const int MaxAttachments = 32;
+        private const int MaxLogs = 200;
+        private const int MaxExtraAttrs = 64;
 
-            XDocument doc;
+        private static XDocument? ParseSecureXml(string xml)
+        {
+            if (string.IsNullOrWhiteSpace(xml) || xml.Length > MaxXmlChars) return null;
             try
             {
-                doc = XDocument.Parse(xml);
+                var settings = new XmlReaderSettings
+                {
+                    DtdProcessing = DtdProcessing.Prohibit,
+                    XmlResolver = null,
+                    MaxCharactersInDocument = MaxXmlChars
+                };
+                using var sr = new StringReader(xml);
+                using var reader = XmlReader.Create(sr, settings);
+                return XDocument.Load(reader);
             }
             catch
             {
                 return null;
             }
+        }
+
+        public static IncidentCotEvent? ParseIncidentEvent(string xml)
+        {
+            var doc = ParseSecureXml(xml);
+            if (doc == null) return null;
 
             var root = doc.Root;
             if (root == null || root.Name.LocalName != "event") return null;
@@ -156,8 +175,13 @@ namespace TakDispatch.Core.Xml
             var incEl = detail?.Element("dispatch_incident");
             if (incEl == null) return null;
 
-            var id = (string?)incEl.Attribute("id");
+            var id = ((string?)incEl.Attribute("id"))?.Trim();
             if (string.IsNullOrWhiteSpace(id)) return null;
+
+            var expectedUid = IncidentCotEvent.BuildUid(id!);
+            var rawUid = ((string?)root.Attribute("uid"))?.Trim();
+            if (!string.IsNullOrEmpty(rawUid) && !string.Equals(rawUid, expectedUid, StringComparison.Ordinal))
+                return null;
 
             var now = DateTimeOffset.UtcNow;
             var timeUtc = ParseUtc((string?)root.Attribute("time"), now);
@@ -186,7 +210,7 @@ namespace TakDispatch.Core.Xml
             var attachmentsEl = incEl.Element("attachments");
             if (attachmentsEl != null)
             {
-                foreach (var photoEl in attachmentsEl.Elements("photo"))
+                foreach (var photoEl in attachmentsEl.Elements("photo").Take(MaxAttachments))
                 {
                     attachments.Add(new IncidentPhoto
                     {
@@ -200,7 +224,7 @@ namespace TakDispatch.Core.Xml
             var logsEl = incEl.Element("logs");
             if (logsEl != null)
             {
-                foreach (var entryEl in logsEl.Elements("entry"))
+                foreach (var entryEl in logsEl.Elements("entry").Take(MaxLogs))
                 {
                     logs.Add(new IncidentLogEntry
                     {
@@ -229,6 +253,7 @@ namespace TakDispatch.Core.Xml
                 };
                 foreach (var attr in medEl.Attributes())
                 {
+                    if (medevac.ExtraAttributes.Count >= MaxExtraAttrs) break;
                     if (!KnownMedevacAttrs.Contains(attr.Name.LocalName))
                         medevac.ExtraAttributes[attr.Name.LocalName] = attr.Value;
                 }
@@ -236,7 +261,7 @@ namespace TakDispatch.Core.Xml
 
             return new IncidentCotEvent
             {
-                Uid = (string?)root.Attribute("uid") ?? IncidentCotEvent.BuildUid(id!),
+                Uid = expectedUid,
                 Type = (string?)root.Attribute("type") ?? IncidentCotEvent.TypeNormal,
                 TimeUtc = timeUtc,
                 StartUtc = startUtc,
@@ -294,7 +319,8 @@ namespace TakDispatch.Core.Xml
                 throw new ArgumentException("Existing CoT event XML cannot be empty.", nameof(existingCotEventXml));
             if (unit == null) throw new ArgumentNullException(nameof(unit));
 
-            var doc = XDocument.Parse(existingCotEventXml);
+            var doc = ParseSecureXml(existingCotEventXml)
+                ?? throw new ArgumentException("Invalid CoT event XML.", nameof(existingCotEventXml));
             var root = doc.Root ?? throw new InvalidOperationException("Missing root <event> element.");
             var detail = root.Element("detail");
             if (detail == null)
@@ -310,17 +336,8 @@ namespace TakDispatch.Core.Xml
 
         public static UnitCotEvent? ParseUnitEvent(string xml)
         {
-            if (string.IsNullOrWhiteSpace(xml)) return null;
-
-            XDocument doc;
-            try
-            {
-                doc = XDocument.Parse(xml);
-            }
-            catch
-            {
-                return null;
-            }
+            var doc = ParseSecureXml(xml);
+            if (doc == null) return null;
 
             var root = doc.Root;
             if (root == null || root.Name.LocalName != "event") return null;

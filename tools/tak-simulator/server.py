@@ -26,6 +26,8 @@ ATTR_UID_RE = re.compile(rb'uid=["\']([^"\']+)["\']')
 ATTR_TYPE_RE = re.compile(rb'type=["\']([^"\']+)["\']')
 
 
+from xml.sax.saxutils import quoteattr
+
 def build_tak_pong(ping_uid: str = "takPong") -> bytes:
     now = datetime.now(timezone.utc)
     stale = now + timedelta(seconds=30)
@@ -33,7 +35,7 @@ def build_tak_pong(ping_uid: str = "takPong") -> bytes:
     s_str = stale.strftime("%Y-%m-%dT%H:%M:%SZ")
     uid = ping_uid if ping_uid.endswith("-pong") else f"{ping_uid}-pong"
     return (
-        f'<event version="2.0" uid="{uid}" type="t-x-c-t-r" '
+        f'<event version="2.0" uid={quoteattr(uid)} type="t-x-c-t-r" '
         f'time="{t_str}" start="{t_str}" stale="{s_str}" how="h-g-i-g-o">'
         f'<point lat="0.0" lon="0.0" hae="0.0" ce="9999999" le="9999999"/>'
         f'<detail/></event>\n'
@@ -411,7 +413,7 @@ async def run_server(args: argparse.Namespace) -> None:
     loop = asyncio.get_running_loop()
     await broker.setup_multicast(loop)
 
-    host = srv_cfg.get("host", "0.0.0.0")
+    host = srv_cfg.get("host", "127.0.0.1")
     tcp_port = int(srv_cfg.get("tcp_port", 8087))
 
     servers = []

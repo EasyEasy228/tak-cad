@@ -110,16 +110,34 @@ class DispatchStateStore {
     }
 
     fun upsertRemoteIncident(evt: IncidentCotEvent, myUid: String) {
+        val maxFuture = Instant.now().plusSeconds(300)
+        val clampedEvt = if (evt.effectiveUpdatedAtUtc.isAfter(maxFuture)) {
+            evt.copy(
+                timeUtc = if (evt.timeUtc.isAfter(maxFuture)) maxFuture else evt.timeUtc,
+                incident = evt.incident.copy(updatedAtUtc = maxFuture)
+            )
+        } else evt
+
         var newlyAssigned: IncidentCotEvent? = null
         var releasedInfo: Pair<String, Boolean>? = null
         synchronized(lock) {
-            val id = evt.incident.id
+            val id = clampedEvt.incident.id
             val existing = incidents[id]
+            if (existing == null && incidents.size >= 500) {
+                val oldestClosed = incidents.values
+                    .filter { it.incident.state == IncidentState.CLOSED }
+                    .minByOrNull { it.effectiveUpdatedAtUtc }
+                if (oldestClosed != null) {
+                    incidents.remove(oldestClosed.incident.id)
+                } else {
+                    return
+                }
+            }
             val wasMine = activeIncidentId == id
             val resolved = if (existing != null) {
-                IncidentConflictResolver.resolve(existing, evt)
+                IncidentConflictResolver.resolve(existing, clampedEvt)
             } else {
-                evt
+                clampedEvt
             }
             incidents[id] = resolved
 

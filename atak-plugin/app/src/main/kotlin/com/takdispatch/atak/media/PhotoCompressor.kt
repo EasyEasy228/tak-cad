@@ -51,7 +51,7 @@ object PhotoCompressor {
                 FileOutputStream(outFile).use { it.write(bytes) }
 
                 IncidentPhoto(
-                    url = "file://${outFile.absolutePath}",
+                    url = outFile.name,
                     localHash = hash
                 )
             } finally {

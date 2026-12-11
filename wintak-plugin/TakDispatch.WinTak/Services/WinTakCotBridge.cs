@@ -132,19 +132,44 @@ namespace TakDispatch.WinTak.Services
             }
         }
 
+        private static XmlDocument ToXmlDocument(System.Xml.Linq.XElement element)
+        {
+            var doc = new XmlDocument { XmlResolver = null };
+            using var reader = element.CreateReader();
+            doc.Load(reader);
+            return doc;
+        }
+
         private void BroadcastForceDeleteMarker(string targetUid)
         {
-            if (string.IsNullOrWhiteSpace(targetUid)) return;
+            if (string.IsNullOrWhiteSpace(targetUid) ||
+                !targetUid.StartsWith(IncidentCotEvent.UidPrefix, StringComparison.Ordinal))
+                return;
             try
             {
                 var now = DateTimeOffset.UtcNow;
                 var delUid = $"DELETE-{Guid.NewGuid():N}";
-                var xml =
-                    $"<event version=\"2.0\" uid=\"{delUid}\" type=\"t-x-d-d\" time=\"{CotXmlSerializer.FormatUtc(now)}\" start=\"{CotXmlSerializer.FormatUtc(now)}\" stale=\"{CotXmlSerializer.FormatUtc(now.AddSeconds(30))}\" how=\"h-g-i-g-o\">" +
-                    $"<point lat=\"0\" lon=\"0\" hae=\"0\" ce=\"9999999\" le=\"9999999\"/>" +
-                    $"<detail><link uid=\"{targetUid}\" relation=\"none\" type=\"none\"/><__forcedelete/></detail></event>";
-                var doc = new XmlDocument();
-                doc.LoadXml(xml);
+                var root = new System.Xml.Linq.XElement("event",
+                    new System.Xml.Linq.XAttribute("version", "2.0"),
+                    new System.Xml.Linq.XAttribute("uid", delUid),
+                    new System.Xml.Linq.XAttribute("type", "t-x-d-d"),
+                    new System.Xml.Linq.XAttribute("time", CotXmlSerializer.FormatUtc(now)),
+                    new System.Xml.Linq.XAttribute("start", CotXmlSerializer.FormatUtc(now)),
+                    new System.Xml.Linq.XAttribute("stale", CotXmlSerializer.FormatUtc(now.AddSeconds(30))),
+                    new System.Xml.Linq.XAttribute("how", "h-g-i-g-o"),
+                    new System.Xml.Linq.XElement("point",
+                        new System.Xml.Linq.XAttribute("lat", "0"),
+                        new System.Xml.Linq.XAttribute("lon", "0"),
+                        new System.Xml.Linq.XAttribute("hae", "0"),
+                        new System.Xml.Linq.XAttribute("ce", "9999999"),
+                        new System.Xml.Linq.XAttribute("le", "9999999")),
+                    new System.Xml.Linq.XElement("detail",
+                        new System.Xml.Linq.XElement("link",
+                            new System.Xml.Linq.XAttribute("uid", targetUid),
+                            new System.Xml.Linq.XAttribute("relation", "none"),
+                            new System.Xml.Linq.XAttribute("type", "none")),
+                        new System.Xml.Linq.XElement("__forcedelete")));
+                var doc = ToXmlDocument(root);
                 _sender.SendInternal(doc);
                 _comms.BroadcastCot(doc);
             }
@@ -158,14 +183,33 @@ namespace TakDispatch.WinTak.Services
                 var lastLog = evt.Incident.Logs[evt.Incident.Logs.Count - 1];
                 var now = DateTimeOffset.UtcNow;
                 var chatUid = $"GeoChat.{_state.DispatcherUid}.All Chat Rooms.{Guid.NewGuid():N}";
-                var msg = System.Security.SecurityElement.Escape($"[TAK CAD {evt.Incident.Id}] {lastLog.Unit}: {lastLog.Text}");
-                var xml =
-                    $"<event version=\"2.0\" uid=\"{chatUid}\" type=\"b-t-f\" time=\"{CotXmlSerializer.FormatUtc(now)}\" start=\"{CotXmlSerializer.FormatUtc(now)}\" stale=\"{CotXmlSerializer.FormatUtc(now.AddMinutes(10))}\" how=\"h-g-i-g-o\">" +
-                    $"<point lat=\"{evt.Point.Lat.ToString(System.Globalization.CultureInfo.InvariantCulture)}\" lon=\"{evt.Point.Lon.ToString(System.Globalization.CultureInfo.InvariantCulture)}\" hae=\"0\" ce=\"9999999\" le=\"9999999\"/>" +
-                    $"<detail><__chat id=\"All Chat Rooms\" chatroom=\"All Chat Rooms\" senderCallsign=\"{_state.DispatcherCallsign}\"/>" +
-                    $"<remarks source=\"{_state.DispatcherUid}\" to=\"All Chat Rooms\" time=\"{CotXmlSerializer.FormatUtc(now)}\">{msg}</remarks></detail></event>";
-                var doc = new XmlDocument();
-                doc.LoadXml(xml);
+                var inv = System.Globalization.CultureInfo.InvariantCulture;
+                var msg = $"[TAK CAD {evt.Incident.Id}] {lastLog.Unit}: {lastLog.Text}";
+                var root = new System.Xml.Linq.XElement("event",
+                    new System.Xml.Linq.XAttribute("version", "2.0"),
+                    new System.Xml.Linq.XAttribute("uid", chatUid),
+                    new System.Xml.Linq.XAttribute("type", "b-t-f"),
+                    new System.Xml.Linq.XAttribute("time", CotXmlSerializer.FormatUtc(now)),
+                    new System.Xml.Linq.XAttribute("start", CotXmlSerializer.FormatUtc(now)),
+                    new System.Xml.Linq.XAttribute("stale", CotXmlSerializer.FormatUtc(now.AddMinutes(10))),
+                    new System.Xml.Linq.XAttribute("how", "h-g-i-g-o"),
+                    new System.Xml.Linq.XElement("point",
+                        new System.Xml.Linq.XAttribute("lat", evt.Point.Lat.ToString(inv)),
+                        new System.Xml.Linq.XAttribute("lon", evt.Point.Lon.ToString(inv)),
+                        new System.Xml.Linq.XAttribute("hae", "0"),
+                        new System.Xml.Linq.XAttribute("ce", "9999999"),
+                        new System.Xml.Linq.XAttribute("le", "9999999")),
+                    new System.Xml.Linq.XElement("detail",
+                        new System.Xml.Linq.XElement("__chat",
+                            new System.Xml.Linq.XAttribute("id", "All Chat Rooms"),
+                            new System.Xml.Linq.XAttribute("chatroom", "All Chat Rooms"),
+                            new System.Xml.Linq.XAttribute("senderCallsign", _state.DispatcherCallsign ?? "DISPATCH")),
+                        new System.Xml.Linq.XElement("remarks",
+                            new System.Xml.Linq.XAttribute("source", _state.DispatcherUid ?? "WINTAK"),
+                            new System.Xml.Linq.XAttribute("to", "All Chat Rooms"),
+                            new System.Xml.Linq.XAttribute("time", CotXmlSerializer.FormatUtc(now)),
+                            msg)));
+                var doc = ToXmlDocument(root);
                 _comms.BroadcastCot(doc);
             }
             catch { }
@@ -221,38 +265,61 @@ namespace TakDispatch.WinTak.Services
             {
                 try
                 {
-                    var expireXml = $"<event version=\"2.0\" uid=\"{oldUid}\" type=\"u-d-f\" time=\"{CotXmlSerializer.FormatUtc(now)}\" start=\"{CotXmlSerializer.FormatUtc(now)}\" stale=\"{CotXmlSerializer.FormatUtc(now.AddMinutes(-5))}\" how=\"h-e\"><point lat=\"0\" lon=\"0\" hae=\"0\" ce=\"9999999\" le=\"9999999\"/><detail/></event>";
-                    var d = new XmlDocument();
-                    d.LoadXml(expireXml);
-                    _sender.SendInternal(d);
+                    var expireEl = new System.Xml.Linq.XElement("event",
+                        new System.Xml.Linq.XAttribute("version", "2.0"),
+                        new System.Xml.Linq.XAttribute("uid", oldUid),
+                        new System.Xml.Linq.XAttribute("type", "u-d-f"),
+                        new System.Xml.Linq.XAttribute("time", CotXmlSerializer.FormatUtc(now)),
+                        new System.Xml.Linq.XAttribute("start", CotXmlSerializer.FormatUtc(now)),
+                        new System.Xml.Linq.XAttribute("stale", CotXmlSerializer.FormatUtc(now.AddMinutes(-5))),
+                        new System.Xml.Linq.XAttribute("how", "h-e"),
+                        new System.Xml.Linq.XElement("point",
+                            new System.Xml.Linq.XAttribute("lat", "0"),
+                            new System.Xml.Linq.XAttribute("lon", "0"),
+                            new System.Xml.Linq.XAttribute("hae", "0"),
+                            new System.Xml.Linq.XAttribute("ce", "9999999"),
+                            new System.Xml.Linq.XAttribute("le", "9999999")),
+                        new System.Xml.Linq.XElement("detail"));
+                    _sender.SendInternal(ToXmlDocument(expireEl));
                 }
                 catch { }
             }
             _activeHighlightLineUids.Clear();
 
             var colorInt = evt.Incident.Priority == IncidentPriority.Emergency ? -65536 : -12877066; // Red or Tactical Blue
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
             foreach (var unitUid in evt.Incident.AssignedUnits)
             {
                 var unitPt = _state.GetUnitPoint(unitUid);
                 if (unitPt == null || (unitPt.Lat == 0 && unitPt.Lon == 0)) continue;
 
                 var lineUid = $"DISPATCH-LINE-{evt.Incident.Id}-{unitUid}";
-                var inv = System.Globalization.CultureInfo.InvariantCulture;
-                var lineXml =
-                    $"<event version=\"2.0\" uid=\"{lineUid}\" type=\"u-d-f\" time=\"{CotXmlSerializer.FormatUtc(now)}\" start=\"{CotXmlSerializer.FormatUtc(now)}\" stale=\"{CotXmlSerializer.FormatUtc(now.AddMinutes(3))}\" how=\"h-e\">" +
-                    $"<point lat=\"{evt.Point.Lat.ToString(inv)}\" lon=\"{evt.Point.Lon.ToString(inv)}\" hae=\"0\" ce=\"10\" le=\"10\"/>" +
-                    $"<detail>" +
-                    $"<contact callsign=\"{evt.Incident.Id} → {_state.ResolveCallsign(unitUid)}\"/>" +
-                    $"<link point=\"{evt.Point.Lat.ToString(inv)},{evt.Point.Lon.ToString(inv)}\"/>" +
-                    $"<link point=\"{unitPt.Lat.ToString(inv)},{unitPt.Lon.ToString(inv)}\"/>" +
-                    $"<strokeColor value=\"{colorInt}\"/>" +
-                    $"<strokeWeight value=\"3.0\"/>" +
-                    $"</detail></event>";
+                var lineEl = new System.Xml.Linq.XElement("event",
+                    new System.Xml.Linq.XAttribute("version", "2.0"),
+                    new System.Xml.Linq.XAttribute("uid", lineUid),
+                    new System.Xml.Linq.XAttribute("type", "u-d-f"),
+                    new System.Xml.Linq.XAttribute("time", CotXmlSerializer.FormatUtc(now)),
+                    new System.Xml.Linq.XAttribute("start", CotXmlSerializer.FormatUtc(now)),
+                    new System.Xml.Linq.XAttribute("stale", CotXmlSerializer.FormatUtc(now.AddMinutes(3))),
+                    new System.Xml.Linq.XAttribute("how", "h-e"),
+                    new System.Xml.Linq.XElement("point",
+                        new System.Xml.Linq.XAttribute("lat", evt.Point.Lat.ToString(inv)),
+                        new System.Xml.Linq.XAttribute("lon", evt.Point.Lon.ToString(inv)),
+                        new System.Xml.Linq.XAttribute("hae", "0"),
+                        new System.Xml.Linq.XAttribute("ce", "10"),
+                        new System.Xml.Linq.XAttribute("le", "10")),
+                    new System.Xml.Linq.XElement("detail",
+                        new System.Xml.Linq.XElement("contact",
+                            new System.Xml.Linq.XAttribute("callsign", $"{evt.Incident.Id} → {_state.ResolveCallsign(unitUid)}")),
+                        new System.Xml.Linq.XElement("link",
+                            new System.Xml.Linq.XAttribute("point", $"{evt.Point.Lat.ToString(inv)},{evt.Point.Lon.ToString(inv)}")),
+                        new System.Xml.Linq.XElement("link",
+                            new System.Xml.Linq.XAttribute("point", $"{unitPt.Lat.ToString(inv)},{unitPt.Lon.ToString(inv)}")),
+                        new System.Xml.Linq.XElement("strokeColor", new System.Xml.Linq.XAttribute("value", colorInt)),
+                        new System.Xml.Linq.XElement("strokeWeight", new System.Xml.Linq.XAttribute("value", "3.0"))));
                 try
                 {
-                    var doc = new XmlDocument();
-                    doc.LoadXml(lineXml);
-                    _sender.SendInternal(doc);
+                    _sender.SendInternal(ToXmlDocument(lineEl));
                     _activeHighlightLineUids.Add(lineUid);
                 }
                 catch { }
