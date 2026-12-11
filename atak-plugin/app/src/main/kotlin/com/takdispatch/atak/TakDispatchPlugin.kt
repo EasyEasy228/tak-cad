@@ -97,7 +97,7 @@ class TakDispatchPlugin(
         }
 
         pluginContext?.let { ctx ->
-            val iconDrawable = ctx.resources.getDrawable(R.drawable.ic_launcher, ctx.theme)
+            val iconDrawable = ctx.resources.getDrawable(R.drawable.ic_cad_toolbar, ctx.theme)
             val bitmap = MarshalManager.marshal(
                 iconDrawable,
                 android.graphics.drawable.Drawable::class.java,

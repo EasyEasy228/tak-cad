@@ -56,7 +56,7 @@ class RadialMenuIntegration(
 
         val bg = template.widgetBackground ?: return
         val icon: IIcon = runCatching {
-            val uri = "android.resource://${pluginContext.packageName}/${R.drawable.ic_launcher}"
+            val uri = "android.resource://${pluginContext.packageName}/${R.drawable.ic_cad_toolbar}"
             AtakIcon.Builder()
                 .setImageUri(0, uri)
                 .setSize(32, 32)
