@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<event version="2.0" uid="DISPATCH-INC-101" type="b-m-p-s-p-loc" time="2026-11-24T01:10:00Z" start="2026-11-24T01:10:00Z" stale="2026-11-24T07:10:00Z" how="h-g-i-g-o">
+  <point lat="59.8750" lon="30.9800" hae="10.0" ce="10.0" le="10.0" />
+  <detail>
+    <contact callsign="INC-101: Проверка периметра" />
+    <dispatch_incident id="INC-101" category="PATROL" priority="NORMAL" state="UNVERIFIED" creator_uid="ANDROID-555" created_at="2026-11-24T01:10:00Z" notes="Сектор A &amp; B &lt;север&gt; &quot;ворота&quot;" future_attr="ignored_value">
+      <logs>
+        <entry time="01:10:05" unit="BRAVO-2" text="Замечено движение у КПП &amp; забора" />
+      </logs>
+      <future_extension foo="bar" />
+    </dispatch_incident>
+  </detail>
+</event>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<event version="2.0" uid="DISPATCH-INC-104" type="b-m-p-s-p-loc" time="2026-11-24T03:00:00Z" start="2026-11-24T03:00:00Z" stale="2026-11-24T03:05:00Z" how="h-g-i-g-o">
+  <point lat="59.8801" lon="30.9902" hae="15.0" ce="10.0" le="10.0" />
+  <detail>
+    <contact callsign="INC-104: ДТП / Эвакуация" />
+    <dispatch_incident id="INC-104" category="MEDEVAC" priority="EMERGENCY" state="CLOSED" creator_uid="ANDROID-12345" assigned_units="ANDROID-111,ANDROID-222" created_at="2026-11-24T02:26:00Z" updated_at="2026-11-24T03:00:00Z" notes="Эвакуация завершена">
+      <logs>
+        <entry time="2026-11-24T02:26:10Z" unit="ALPHA-1" text="Принял, выдвигаюсь" />
+        <entry time="2026-11-24T03:00:00Z" unit="ALPHA-1" text="Чисто, задача выполнена" />
+      </logs>
+    </dispatch_incident>
+  </detail>
+</event>

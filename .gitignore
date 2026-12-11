@@ -1,0 +1,36 @@
+# Local TAK SDKs & binaries (do not commit proprietary SDK files)
+sdk/
+ATAK-CIV-*-SDK/
+WinTAK-*.exe
+html/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Android / Gradle (atak-plugin)
+.gradle/
+.kotlin/
+.takdev/
+**/build/
+local.properties
+proguard-gradle-repackage.txt
+*.iml
+.idea/
+
+# .NET / Visual Studio (wintak-plugin)
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+
+# Local SQLite databases & logs
+*.db
+*.db-shm
+*.db-wal
+*.log
+dist/
+__pycache__/
+tools/tak-simulator/certs/
+tools/tak-simulator/logs/

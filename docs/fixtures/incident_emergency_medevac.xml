@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<event version="2.0" uid="DISPATCH-INC-104" type="b-r-f-h-c" time="2026-11-24T02:26:10Z" start="2026-11-24T02:26:10Z" stale="2026-11-24T08:26:10Z" how="h-g-i-g-o">
+  <point lat="59.8801" lon="30.9902" hae="15.0" ce="10.0" le="10.0" />
+  <detail>
+    <contact callsign="INC-104: ДТП / Эвакуация" />
+    <dispatch_incident id="INC-104" category="MEDEVAC" priority="EMERGENCY" state="EN_ROUTE" creator_uid="ANDROID-12345" linked_uid="ANDROID-67890" assigned_units="ANDROID-111,ANDROID-222" created_at="2026-11-24T02:26:00Z" updated_at="2026-11-24T02:26:10Z" notes="Требуется эвакуация, 1 пострадавший">
+      <attachments>
+        <photo url="https://takserver/files/inc104_1.jpg" local_hash="a1b2c3d4" />
+      </attachments>
+      <logs>
+        <entry time="2026-11-24T02:26:10Z" unit="ALPHA-1" text="Принял, выдвигаюсь" />
+      </logs>
+    </dispatch_incident>
+    <medevac title="SOS ALPHA-2" freq="145.500" urgent="1" priority="0" routine="0" equipment_none="true" security="0" hlz_marking="3" terrain_none="true" />
+  </detail>
+</event>

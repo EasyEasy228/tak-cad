@@ -1,0 +1,20 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Tactical 24x24 vector icon geometries (clean stroke paths, DPI-independent) -->
+    <Geometry x:Key="IconShield">M12,2 L4,5 V11 C4,16.55 7.41,21.74 12,23 C16.59,21.74 20,16.55 20,11 V5 Z M12,7 L15.5,14.5 L12,12.8 L8.5,14.5 Z</Geometry>
+    <Geometry x:Key="IconMapPinPlus">M12,2 C8.13,2 5,5.13 5,9 C5,14.25 12,22 12,22 C12,22 19,14.25 19,9 C19,5.13 15.87,2 12,2 Z M12,6 V12 M9,9 H15</Geometry>
+    <Geometry x:Key="IconMerge">M8,6 L12,2 L16,6 M12,2 V12.3 C12,13.6 11.4,14.8 10.4,15.6 L4,20 M20,20 L15,16.3</Geometry>
+    <Geometry x:Key="IconRadio">M4.9,19.1 C1,15.2 1,8.8 4.9,4.9 M7.8,16.2 C5.5,13.9 5.5,10.1 7.8,7.8 M16.2,7.8 C18.5,10.1 18.5,13.9 16.2,16.2 M19.1,4.9 C23,8.8 23,15.2 19.1,19.1 M12,10 A2,2 0 1,0 12,14 A2,2 0 1,0 12,10 Z</Geometry>
+    <Geometry x:Key="IconFileExport">M14,2 H6 A2,2 0 0,0 4,4 V20 A2,2 0 0,0 6,22 H18 A2,2 0 0,0 20,20 V8 Z M14,2 V8 H20 M12,18 V12 M9,15 L12,12 L15,15</Geometry>
+    <Geometry x:Key="IconWallboard">M3,3 H10 V10 H3 Z M14,3 H21 V10 H14 Z M3,14 H10 V21 H3 Z M14,14 H21 V21 H14 Z</Geometry>
+    <Geometry x:Key="IconUsers">M17,21 V19 A4,4 0 0,0 13,15 H5 A4,4 0 0,0 1,19 V21 M9,3 A4,4 0 1,0 9,11 A4,4 0 1,0 9,3 Z M23,21 V19 A4,4 0 0,0 20,15.13 M16,3.13 A4,4 0 0,1 16,10.87</Geometry>
+    <Geometry x:Key="IconGlobe">M12,2 A10,10 0 1,0 12,22 A10,10 0 1,0 12,2 Z M2,12 H22 M12,2 A15.3,15.3 0 0,1 16,12 A15.3,15.3 0 0,1 12,22 A15.3,15.3 0 0,1 8,12 A15.3,15.3 0 0,1 12,2 Z</Geometry>
+    <Geometry x:Key="IconSos">M10.29,3.86 L1.82,18 A2,2 0 0,0 3.53,21 H20.47 A2,2 0 0,0 22.18,18 L13.71,3.86 A2,2 0 0,0 10.29,3.86 Z M12,9 V13 M12,17 H12.01</Geometry>
+    <Geometry x:Key="IconCheck">M20,6 L9,17 L4,12</Geometry>
+    <Geometry x:Key="IconClose">M18,6 L6,18 M6,6 L18,18</Geometry>
+    <Geometry x:Key="IconNote">M11,4 H4 A2,2 0 0,0 2,6 V20 A2,2 0 0,0 4,22 H18 A2,2 0 0,0 20,20 V13 M18.5,2.5 A2.12,2.12 0 0,1 21.5,5.5 L12,15 L8,16 L9,12 Z</Geometry>
+    <Geometry x:Key="IconVideo">M23,7 L16,12 L23,17 Z M3,5 H14 A2,2 0 0,1 16,7 V17 A2,2 0 0,1 14,19 H3 A2,2 0 0,1 1,17 V7 A2,2 0 0,1 3,5 Z</Geometry>
+    <Geometry x:Key="IconFullscreen">M8,3 H5 A2,2 0 0,0 3,5 V8 M21,8 V5 A2,2 0 0,0 19,3 H16 M16,21 H19 A2,2 0 0,0 21,19 V16 M3,16 V19 A2,2 0 0,0 5,21 H8</Geometry>
+    <Geometry x:Key="IconArchive">M21,8 V21 H3 V8 M1,3 H23 V8 H1 Z M10,12 H14</Geometry>
+    <Geometry x:Key="IconActivity">M22,12 H18 L15,21 L9,3 L6,12 H2</Geometry>
+</ResourceDictionary>

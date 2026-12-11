@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<event version="2.0" uid="ANDROID-111" type="a-f-G-U-C" time="2026-11-24T02:25:00Z" start="2026-11-24T02:25:00Z" stale="2026-11-24T02:30:00Z" how="m-g">
+  <point lat="59.8810" lon="30.9915" hae="12.5" ce="5.0" le="5.0" />
+  <detail>
+    <contact callsign="ALPHA-1" />
+    <__group name="Cyan" role="Team Member" />
+    <status battery="84" />
+    <dispatch_unit status="PATROL" incident_id="INC-104" alert_radius_m="1500" battery="84" />
+  </detail>
+</event>

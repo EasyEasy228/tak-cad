@@ -1,0 +1,50 @@
+{
+  "server": {
+    "host": "0.0.0.0",
+    "tcp_port": 8088,
+    "tls_port": 8089,
+    "enable_tls": false,
+    "tls_cert_file": "certs/server.crt",
+    "tls_key_file": "certs/server.key",
+    "tls_ca_file": "certs/ca.crt",
+    "tls_require_client_cert": false,
+    "udp_multicast_enabled": true,
+    "udp_multicast_group": "239.2.3.1",
+    "udp_multicast_port": 6969,
+    "udp_multicast_ttl": 1,
+    "log_file": "logs/cot_traffic.log",
+    "log_xml_preview_chars": 160
+  },
+  "simulator": {
+    "server_host": "127.0.0.1",
+    "server_port": 8088,
+    "use_tls": false,
+    "tls_ca_file": "certs/ca.crt",
+    "tls_client_cert": "certs/client.crt",
+    "tls_client_key": "certs/client.key",
+    "center_lat": 59.8320,
+    "center_lon": 30.9180,
+    "area_radius_km": 1.5,
+    "scenario": "squads",
+    "unit_count": 30,
+    "position_interval_min_sec": 3.0,
+    "position_interval_max_sec": 5.0,
+    "incident_interval_min_sec": 120.0,
+    "incident_interval_max_sec": 300.0,
+    "bot_dispatcher_enabled": true,
+    "bot_dispatcher_uid": "WIN-DISP-BOT-01",
+    "bot_dispatcher_callsign": "BOT-DISPATCH-2",
+    "bot_delay_min_sec": 25.0,
+    "bot_delay_max_sec": 45.0,
+    "bot_intercept_probability": 0.20,
+    "chaos": {
+      "burst_interval_sec": 12.0,
+      "burst_packets": 120,
+      "duplicate_probability": 0.15,
+      "expired_stale_probability": 0.10,
+      "malformed_xml_probability": 0.08,
+      "reconnect_interval_sec": 18.0,
+      "reconnect_fraction": 0.20
+    }
+  }
+}
