@@ -30,11 +30,14 @@ import java.net.URL
         longDescription = "Cross-platform TAK CAD dispatcher strip and personnel roster over Cursor-on-Target (CoT) for ATAK, WinTAK, and TAKX."
     )
 )
-class TakCadAppPlugin @Inject constructor(
-    private val commonCommoManager: ICommonCommoManager,
-    private val uiSpaceManager: IUISpaceManager,
-    private val notificationService: INotificationService
+open class TakCadAppPlugin @Inject constructor(
+    private val commonCommoManager: ICommonCommoManager?,
+    private val uiSpaceManager: IUISpaceManager?,
+    private val notificationService: INotificationService?
 ) : AAppPlugin() {
+
+    // Non-private no-arg constructor required by JBoss Weld CDI client proxy
+    protected constructor() : this(null, null, null)
 
     companion object {
         @JvmField
@@ -43,11 +46,11 @@ class TakCadAppPlugin @Inject constructor(
 
     private val store = TakxDispatchStore(
         onPublishCot = { xml ->
-            runCatching { commonCommoManager.broadcastCoT(xml) }
+            runCatching { commonCommoManager?.broadcastCoT(xml) }
         },
         onEmergencyAlert = { evt ->
             runCatching {
-                notificationService.show(
+                notificationService?.show(
                     Notification("SOS: ${evt.incident.id} (${evt.incident.category}) — ${evt.incident.notes ?: ""}", Notification.Type.Error)
                 )
             }
@@ -64,9 +67,10 @@ class TakCadAppPlugin @Inject constructor(
 
     @InvokeOnEDT
     override fun start() {
-        commonCommoManager.addCotMessageListener(cotListener)
+        commonCommoManager?.addCotMessageListener(cotListener)
 
         if (panel == null) {
+            val ui = uiSpaceManager ?: return
             val cadPanel = TakCadPanel(store)
             val descriptor = ComponentDescriptorBuilder(cadPanel, "TAK CAD")
                 .setTooltipText("TAK CAD — Панель диспетчера (CoT)")
@@ -77,17 +81,17 @@ class TakCadAppPlugin @Inject constructor(
                     if (ICON_URL != null) setIcon(ICON_URL)
                 }
                 .build()
-            uiSpaceManager.addComponent(descriptor, cadPanel)
-            uiSpaceManager.showComponent(cadPanel)
+            ui.addComponent(descriptor, cadPanel)
+            ui.showComponent(cadPanel)
             panel = cadPanel
         }
     }
 
     @InvokeOnEDT
     override fun stop() {
-        commonCommoManager.removeCotMessageListener(cotListener)
+        commonCommoManager?.removeCotMessageListener(cotListener)
         panel?.let { p ->
-            runCatching { uiSpaceManager.removeComponent(p) }
+            runCatching { uiSpaceManager?.removeComponent(p) }
             p.disposePanel()
         }
         panel = null
